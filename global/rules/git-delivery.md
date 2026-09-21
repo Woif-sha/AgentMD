@@ -6,6 +6,8 @@ Treat one completed, validated, independently reversible change set as the commi
 
 Base commit, PR, and handoff claims on the task-owned final diff and read-back state.
 
+When the user explicitly asks to undo an unpublished local commit, inspect the commit and working-tree state, then use the appropriate `git reset` mode to move the branch to that commit's parent. Preserve working-tree changes when the task requires them; do not recreate the same undo as a compensating commit. If the commit is shared or the target state is unclear, resolve that boundary from the repository state before changing history.
+
 After every code, test, asset, configuration, or code-adjacent documentation change:
 
 1. Inspect the final diff and working tree. Preserve unrelated user changes and keep generated or ignored artifacts out of Git.
