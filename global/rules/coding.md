@@ -26,7 +26,7 @@ Treat duplicated logic, multiple sources of truth, shared validation or permissi
 
 ## Tests and Refactoring
 
-- Keep tests readable, deterministic, independent, and focused on observable behavior. Group assertions by one behavior and failure reason instead of enforcing an assertion count.
+- Keep tests readable, deterministic, independent, and focused on observable behavior. Group assertions by one behavior and failure reason instead of enforcing an assertion count. Fix or delete any test that still passes when the behavior it checks breaks, or that fails when only the internals change.
 - Before behavior-preserving refactoring where current behavior is unclear or uncovered, capture it with focused characterization tests. Make one explainable transformation at a time and run the relevant checks after each step.
 
 ## Concurrent Code
@@ -40,6 +40,6 @@ For non-trivial work, state the cause, affected area, local-versus-structural ch
 - For multi-step builds, establish the smallest working end-to-end slice, then add capabilities without breaking it.
 - Run repository-required checks.
 - Verify claims that affect the conclusion or next action against authoritative code, active configuration, or execution paths; claim only what the evidence establishes.
+- For measured performance comparisons, verify completion of the intended workload during timing and validate its results. Use comparable production conditions and inputs, and report repetition counts and variability. Treat differences within that variability as no measurable difference. A user-requested rough estimate may use a single run when it is not being used to choose between alternatives; identify it as such and still check workload completion and results.
 - Use optional checks only to settle a live uncertainty or identify an affected consumer.
 - Review the diff for symptom patches, duplication, hidden fallbacks, second sources of truth, obsolete code created by the change, unrequested behavior, weak evidence, and security regressions.
-- Stop when success criteria are met with sufficient evidence.

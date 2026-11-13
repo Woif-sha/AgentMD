@@ -22,7 +22,7 @@ AgentMD/
 ├─ global/
 │  ├─ AGENTS.md          全局指令的唯一内容源
 │  ├─ CLAUDE.md          指向 AGENTS.md 的软链接
-│  └─ rules/             按条件读取的详细规则
+│  └─ rules/             按主题分类的详细规则
 ├─ scripts/
 │  ├─ install-links.ps1  首次安装与后续同步
 │  ├─ validate-links.ps1 检查安装状态和文档链接
@@ -33,7 +33,9 @@ AgentMD/
 
 `AGENTS.md` 是每一层的内容源。对应的 `CLAUDE.md` 只负责让 Claude Code 读取同一份内容，不维护副本。只有需要同步到用户目录的 `global/AGENTS.md` 使用 `AGENTMD_START/END` 标记。
 
-全局文件只保留每次任务都需要的约定，以及读取详细规则的触发条件。编码、范围控制和 Git 交付等较长说明位于 `global/rules/`，Agent 只在相关任务中读取它们。
+全局文件保留每次任务都需要的约定，以及读取详细规则的触发条件。编码、范围控制和 Git 交付等较长说明集中在 `global/rules/`。
+
+Claude Code 会在启动时加载 `~/.claude/rules/` 下没有 `paths` 条件的规则。当前安装的规则均没有此条件，因此 Claude 端会自动加载这些详细规则；入口中的任务条件不改变宿主的加载时机。[Claude Code 官方说明](https://code.claude.com/docs/en/memory#organize-rules-with-clauderules)
 
 ## 安装位置
 
