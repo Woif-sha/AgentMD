@@ -1,6 +1,6 @@
 # AgentMD
 
-AgentMD 用一个仓库维护 Codex 和 Claude Code 的全局指令。公共行为写在同一份 `AGENTS.md` 中，细分规则放进 `global/rules/`，Windows 客户端和 Linux 服务器各自使用合适的分支与脚本。
+AgentMD 用一个仓库维护 Codex、Claude Code 和 WorkBuddy 的全局指令。公共行为写在同一份 `AGENTS.md` 中，细分规则放进 `global/rules/`，Windows 客户端和 Linux 服务器各自使用合适的分支与脚本。
 
 它主要解决两个问题：一是避免在多个 Agent 配置目录里重复修改同一条规则；二是当本地指令文件已经包含其他来源的内容时，只同步 AgentMD 管理的部分，不覆盖其余内容。
 
@@ -50,6 +50,7 @@ Claude Code 会在启动时加载 `~/.claude/rules/` 下没有 `paths` 条件的
 | 用户目录 | 仓库来源 |
 | --- | --- |
 | `%USERPROFILE%\.codex\AGENTS.md` | `global/AGENTS.md` |
+| `%USERPROFILE%\.workbuddy\rules\AGENTS.md` | `global/AGENTS.md` |
 | `%USERPROFILE%\.claude\CLAUDE.md` | `global/CLAUDE.md` |
 | `%USERPROFILE%\.codex\rules\*.md` | `global/rules/*.md` |
 | `%USERPROFILE%\.claude\rules\*.md` | `global/rules/*.md` |
@@ -71,6 +72,8 @@ Claude Code 会在启动时加载 `~/.claude/rules/` 下没有 `paths` 条件的
 ```
 
 标记之外的文字会保留下来，文件也继续保持普通文件，不会被转回软链接。
+
+WorkBuddy 的 `rules/` 目录中只管理 `AGENTS.md`。如果它与 Codex 的 `AGENTS.md` 通过硬链接共用同一个文件，脚本会原位更新管理区块，保留硬链接和其他工具写入的内容。
 
 如果普通文件没有完整标记、标记重复或顺序错误，脚本会停止。指向未知位置的软链接也不会被接管。这些情况需要先由用户确认文件的实际归属。
 

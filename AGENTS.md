@@ -2,7 +2,7 @@
 
 ## Purpose
 
-This repository is the single source of truth for global Codex and Claude Code instructions.
+This repository is the single source of truth for global Codex, Claude Code, and WorkBuddy instructions.
 
 ## Instruction Layers
 

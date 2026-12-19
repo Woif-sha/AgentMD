@@ -116,6 +116,11 @@ $installedFiles = @(
     },
     [pscustomobject]@{
         Kind = 'instruction'
+        Link = Join-Path $UserProfilePath '.workbuddy\rules\AGENTS.md'
+        Target = $authoritativeFile
+    },
+    [pscustomobject]@{
+        Kind = 'instruction'
         Link = Join-Path $UserProfilePath '.claude\CLAUDE.md'
         Target = Join-Path $RepositoryRoot 'global\CLAUDE.md'
     }
