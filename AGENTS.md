@@ -14,9 +14,9 @@ This repository is the single source of truth for global Codex and Claude Code i
 ## Installed Instruction Ownership
 
 - The content between `AGENTMD_START` and `AGENTMD_END` in `global/AGENTS.md` is the payload synchronized to user-level instruction files.
-- A user-level instruction file that still links to this repository is exclusively managed by AgentMD.
-- A user-level instruction file that has become a regular file is shared. Update only its AgentMD-managed payload and preserve all content outside the markers.
-- Stop without overwriting when a shared instruction file has missing, duplicated, or out-of-order markers, or when a symbolic link points somewhere unexpected.
+- Install each user-level instruction file as an independent regular file. Split hard links and replace only symbolic links to the expected repository target. Keep the repository’s own `CLAUDE.md` symbolic links.
+- Preserve client-specific content outside the markers during migration and updates. With no such content, match the global source exactly.
+- Stop without overwriting when markers are missing, duplicated, or out of order, or when a symbolic link points somewhere unexpected.
 - Files under `global/rules/` are fully managed by AgentMD. Synchronize a regular installed copy in place instead of converting it back to a link.
 
 ## Branch Roles
@@ -41,6 +41,6 @@ This repository is the single source of truth for global Codex and Claude Code i
 
 1. When an external repository enters consideration, add or update its row in the `Source provenance` ledger in `README.md` with the reviewed revision, current status, influence, and integrating AgentMD commit. Keep the `AgentMD record` column limited to integrating commits; research notes remain local workspace state and are not referenced by tracked content.
 2. Update the appropriate `AGENTS.md` file.
-3. After changing `global/AGENTS.md` or `global/rules/`, run `scripts/install-links.sh`; a commit or push does not synchronize user-level files. For a shared regular instruction file, completion requires the managed payload to be current while all content outside the markers, including tool-managed blocks such as CodeGraph, remains unchanged.
-4. Run `scripts/validate-links.sh`, which must accept both current AgentMD links and current managed copies while continuing to require the repository's own `CLAUDE.md` links. Do not deliver the change until installation and validation both pass.
+3. After changing `global/AGENTS.md` or `global/rules/`, run `scripts/install-links.sh`; a commit or push does not synchronize user-level files. For each installed instruction file, completion requires the managed payload to be current while all content outside the markers, including tool-managed blocks such as CodeGraph, remains unchanged.
+4. Run `scripts/validate-links.sh`, which must reject linked instruction entries and check the managed content of each independent copy. Do not deliver the change until installation and validation both pass.
 5. Follow `global/rules/git-delivery.md` for Git delivery. When upstream ideas change tracked AgentMD instructions, commit the integration first, then immediately record that exact commit in the ledger and deliver the provenance update before reporting completion.

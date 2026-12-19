@@ -3,36 +3,10 @@ set -euo pipefail
 
 repository_root="${1:-$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)}"
 user_profile="${2:-${HOME:?HOME is not set}}"
-start_marker='<!-- AGENTMD_START -->'
-end_marker='<!-- AGENTMD_END -->'
+source "$(dirname -- "${BASH_SOURCE[0]}")/instructions.sh"
 markdown_count=0
 temp_dir=$(mktemp -d)
 trap 'rm -rf -- "$temp_dir"' EXIT
-
-extract_managed_block() {
-    local source=$1
-    local output=$2
-    local start_count
-    local end_count
-
-    start_count=$(grep -Fxc -- "$start_marker" "$source" || true)
-    end_count=$(grep -Fxc -- "$end_marker" "$source" || true)
-    if [[ "$start_count" != 1 || "$end_count" != 1 ]]; then
-        echo "Expected one complete AgentMD managed block in: $source" >&2
-        return 1
-    fi
-
-    awk -v start="$start_marker" -v end="$end_marker" '
-        $0 == start { copying = 1 }
-        copying { print }
-        $0 == end { copying = 0 }
-    ' "$source" > "$output"
-
-    if [[ $(head -n 1 "$output") != "$start_marker" || $(tail -n 1 "$output") != "$end_marker" ]]; then
-        echo "Expected one ordered AgentMD managed block in: $source" >&2
-        return 1
-    fi
-}
 
 validate_link() {
     local link=$1
@@ -62,11 +36,25 @@ validate_installed_file() {
     local index=$4
     local actual_target
     local expected_target
-    local installed_block
+    local expected="$temp_dir/expected-$index"
 
     if [[ ! -e "$link" && ! -L "$link" ]] || [[ -d "$link" ]]; then
         echo "Expected an installed file or symbolic link: $link" >&2
         return 1
+    fi
+
+    if [[ "$kind" == instruction ]]; then
+        if [[ -L "$link" || ! -f "$link" || $(stat -c %h -- "$link") != 1 ]]; then
+            echo "Expected an independent instruction file: $link" >&2
+            return 1
+        fi
+        render_instruction "$link" > "$expected"
+        if ! cmp -s -- "$link" "$expected"; then
+            echo "Outdated AgentMD instruction: $link" >&2
+            return 1
+        fi
+        echo "Valid independent instruction: $link"
+        return
     fi
 
     expected_target=$(readlink -f -- "$target")
@@ -77,17 +65,6 @@ validate_installed_file() {
             return 1
         fi
         echo "Valid linked $kind: $link -> $target"
-        return
-    fi
-
-    if [[ "$kind" == instruction ]]; then
-        installed_block="$temp_dir/installed-$index-block"
-        extract_managed_block "$link" "$installed_block"
-        if ! cmp -s -- "$installed_block" "$authoritative_block"; then
-            echo "Outdated AgentMD managed block: $link" >&2
-            return 1
-        fi
-        echo "Valid managed instruction copy: $link"
         return
     fi
 
@@ -166,8 +143,7 @@ validate_markdown_file() {
 
 repository_root=$(readlink -f -- "$repository_root")
 authoritative_file="$repository_root/global/AGENTS.md"
-authoritative_block="$temp_dir/authoritative-block"
-extract_managed_block "$authoritative_file" "$authoritative_block"
+load_instruction_template "$authoritative_file"
 
 validate_link "$repository_root/CLAUDE.md" "$repository_root/AGENTS.md"
 validate_link "$repository_root/global/CLAUDE.md" "$authoritative_file"
