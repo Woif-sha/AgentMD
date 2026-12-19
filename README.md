@@ -24,6 +24,7 @@ AgentMD/
 │  ├─ CLAUDE.md          指向 AGENTS.md 的软链接
 │  └─ rules/             按主题分类的详细规则
 ├─ scripts/
+│  ├─ managed-files.ps1  安装和校验共用的文件清单与区块处理逻辑
 │  ├─ install-links.ps1  首次安装与后续同步
 │  ├─ validate-links.ps1 检查安装状态和文档链接
 │  └─ validate-isolated-links.ps1 在临时用户目录中验证并自动清理
@@ -39,7 +40,7 @@ Claude Code 会在启动时加载 `~/.claude/rules/` 下没有 `paths` 条件的
 
 ## 安装位置
 
-在 `main` 分支打开 PowerShell，运行：
+在 `main` 分支使用 PowerShell 7 运行安装脚本。
 
 ```powershell
 .\scripts\install-links.ps1
@@ -55,15 +56,11 @@ Claude Code 会在启动时加载 `~/.claude/rules/` 下没有 `paths` 条件的
 | `%USERPROFILE%\.codex\rules\*.md` | `global/rules/*.md` |
 | `%USERPROFILE%\.claude\rules\*.md` | `global/rules/*.md` |
 
-目标不存在时，脚本创建软链接。这样修改仓库中的规则后，本地 Agent 会直接读到新内容。
+每个客户端的全局指令入口都是独立普通文件。首次安装时，脚本为缺失的入口写入公共规则，为缺失的辅助规则创建软链接。
 
-## 共享指令文件
+## 独立指令文件
 
-用户级指令文件有两种合法状态。
-
-软链接表示整份文件由 AgentMD 管理。只要链接仍然指向本仓库，同步脚本不会替换它。
-
-普通文件表示它已经成为共享文件。AgentMD 只更新下面两个标记之间的内容：
+各客户端的 CLI、MCP 和用户可以在自己的入口中追加内容。同步脚本只替换下面两个标记之间的公共规则。没有其他内容时，整个文件与 `global/AGENTS.md` 一致。
 
 ```markdown
 <!-- AGENTMD_START -->
@@ -71,9 +68,9 @@ Claude Code 会在启动时加载 `~/.claude/rules/` 下没有 `paths` 条件的
 <!-- AGENTMD_END -->
 ```
 
-标记之外的文字会保留下来，文件也继续保持普通文件，不会被转回软链接。
+安装脚本会把指向预期仓库文件的旧软链接转成独立副本，并拆分硬链接。拆分时，各副本都保留原有的区块外内容。请在迁移后检查各客户端继承的工具指令，按实际安装情况清理。后续写入只影响当前客户端。
 
-WorkBuddy 的 `rules/` 目录中只管理 `AGENTS.md`。如果它与 Codex 的 `AGENTS.md` 通过硬链接共用同一个文件，脚本会原位更新管理区块，保留硬链接和其他工具写入的内容。
+WorkBuddy 的 `rules/` 目录中只管理 `AGENTS.md`。
 
 如果普通文件没有完整标记、标记重复或顺序错误，脚本会停止。指向未知位置的软链接也不会被接管。这些情况需要先由用户确认文件的实际归属。
 
@@ -89,7 +86,7 @@ WorkBuddy 的 `rules/` 目录中只管理 `AGENTS.md`。如果它与 Codex 的 `
 
 其他电脑拉取更新后，也需重新运行安装脚本。
 
-随后验证仓库链接、用户目录中的链接或托管副本，以及 Markdown 内的本地路径：
+随后验证仓库链接、独立指令文件、辅助规则以及 Markdown 内的本地路径。
 
 ```powershell
 .\scripts\validate-links.ps1
@@ -101,9 +98,9 @@ WorkBuddy 的 `rules/` 目录中只管理 `AGENTS.md`。如果它与 Codex 的 `
 .\scripts\validate-isolated-links.ps1
 ```
 
-这个入口会在 `%TEMP%` 下复制一份规则源，让测试链接只指向临时副本，运行安装和验证后再在成功或失败时删除整个临时目录。即使验证进程被意外终止，残留链接也不会指向仓库里的真实规则源文件。
+隔离测试在 `%TEMP%` 下复制规则源，验证全新安装、旧链接迁移、客户端独立写入、仅大小写变化的同步和重复安装。测试结束时清理临时目录。
 
-验证输出会区分 `linked` 和 `managed copy`。前者是软链接，后者是保留在用户目录中的普通文件。
+验证会拒绝用户级指令入口的软链接和硬链接，并区分大小写核对公共规则。仓库内的两个 `CLAUDE.md` 仍须是软链接。
 
 如果同步失败，先看错误中指出的具体文件，再检查：
 

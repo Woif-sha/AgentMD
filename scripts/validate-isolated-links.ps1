@@ -48,12 +48,67 @@ try {
     New-Item -ItemType SymbolicLink -Path (Join-Path $validationRepository 'CLAUDE.md') -Target 'AGENTS.md' | Out-Null
     New-Item -ItemType SymbolicLink -Path (Join-Path $validationRepository 'global\CLAUDE.md') -Target 'AGENTS.md' | Out-Null
 
-    & (Join-Path $PSScriptRoot 'install-links.ps1') `
-        -RepositoryRoot $validationRepository `
-        -UserProfilePath $validationProfile
-    & (Join-Path $PSScriptRoot 'validate-links.ps1') `
-        -RepositoryRoot $validationRepository `
-        -UserProfilePath $validationProfile
+    $paths = @{ RepositoryRoot = $validationRepository; UserProfilePath = $validationProfile }
+    $install = Join-Path $PSScriptRoot 'install-links.ps1'
+    $validate = Join-Path $PSScriptRoot 'validate-links.ps1'
+    $source = Join-Path $validationRepository 'global\AGENTS.md'
+    $codex = Join-Path $validationProfile '.codex\AGENTS.md'
+    $buddy = Join-Path $validationProfile '.workbuddy\rules\AGENTS.md'
+    $claude = Join-Path $validationProfile '.claude\CLAUDE.md'
+    $original = [IO.File]::ReadAllText($source).Replace('<!-- AGENTMD_END -->', "Case test`n<!-- AGENTMD_END -->")
+    [IO.File]::WriteAllText($source, $original)
+
+    function Assert-Instruction([string]$Path, [string]$Expected) {
+        if ((Get-Item -LiteralPath $Path).LinkType -or ![string]::Equals([IO.File]::ReadAllText($Path), $Expected)) {
+            throw "Expected an independent file with the exact instruction content: $Path"
+        }
+    }
+
+    function Assert-ValidationFailure([string]$Message) {
+        try {
+            & $validate @paths 6>$null
+        }
+        catch {
+            if (!$_.Exception.Message.Contains($Message)) { throw }
+            return
+        }
+        throw "Validation did not report: $Message"
+    }
+
+    & $install @paths
+    foreach ($path in $codex, $buddy, $claude) { Assert-Instruction $path $original }
+
+    # Recreate the legacy layout, including a shared tool block.
+    $suffix = "`r`n<!-- fastsh:start -->`r`nCodex`r`n<!-- fastsh:end -->"
+    [IO.File]::AppendAllText($codex, $suffix)
+    Assert-Instruction $buddy $original
+    Assert-Instruction $source $original
+    [IO.File]::Delete($claude)
+    New-Item -ItemType SymbolicLink -Path $claude -Target (Join-Path $validationRepository 'global\CLAUDE.md') | Out-Null
+    Assert-ValidationFailure 'SymbolicLink'
+    [IO.File]::Delete($buddy)
+    New-Item -ItemType HardLink -Path $buddy -Target $codex | Out-Null
+    Assert-ValidationFailure 'HardLink'
+    & $install @paths
+    Assert-Instruction $codex ($original + $suffix)
+    Assert-Instruction $buddy ($original + $suffix)
+    Assert-Instruction $claude $original
+
+    $prefix = "WorkBuddy only`n"
+    [IO.File]::WriteAllText($buddy, $prefix + $original)
+    Assert-Instruction $codex ($original + $suffix)
+    Assert-Instruction $source $original
+    $updated = $original.Replace('Case test', 'CASE TEST')
+    [IO.File]::WriteAllText($source, $updated)
+    Assert-ValidationFailure 'Outdated AgentMD instruction'
+    foreach ($pass in 1, 2) {
+        & $install @paths
+        Assert-Instruction $codex ($updated + $suffix)
+        Assert-Instruction $buddy ($prefix + $updated)
+        Assert-Instruction $claude $updated
+        Assert-Instruction $source $updated
+    }
+    & $validate @paths
 }
 finally {
     Remove-ValidationProfile -Path $validationRoot

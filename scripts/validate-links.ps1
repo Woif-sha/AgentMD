@@ -5,37 +5,11 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$startMarker = '<!-- AGENTMD_START -->'
-$endMarker = '<!-- AGENTMD_END -->'
+. (Join-Path $PSScriptRoot 'managed-files.ps1')
 
-function Get-ManagedBlock {
-    param(
-        [string]$Content,
-        [string]$Source
-    )
-
-    $starts = @([regex]::Matches($Content, [regex]::Escape($startMarker)))
-    $ends = @([regex]::Matches($Content, [regex]::Escape($endMarker)))
-    if ($starts.Count -ne 1 -or $ends.Count -ne 1 -or $ends[0].Index -le $starts[0].Index) {
-        throw "Expected one complete AgentMD managed block in: $Source"
-    }
-
-    $endIndex = $ends[0].Index + $endMarker.Length
-    return $Content.Substring($starts[0].Index, $endIndex - $starts[0].Index)
-}
-
-function Get-LinkTarget {
-    param(
-        [System.IO.FileSystemInfo]$Item,
-        [string]$Link
-    )
-
-    $rawTarget = $Item.Target | Select-Object -First 1
-    if ([System.IO.Path]::IsPathRooted($rawTarget)) {
-        return [System.IO.Path]::GetFullPath($rawTarget)
-    }
-    return [System.IO.Path]::GetFullPath((Join-Path (Split-Path -Parent $Link) $rawTarget))
-}
+$authoritativeFile = Join-Path $RepositoryRoot 'global\AGENTS.md'
+$template = Get-InstructionTemplate $authoritativeFile
+$entries = Get-ManagedFiles $RepositoryRoot $UserProfilePath
 
 function Assert-RepositoryLink {
     param(
@@ -61,7 +35,7 @@ function Assert-InstalledFile {
         [string]$Kind,
         [string]$Link,
         [string]$Target,
-        [string]$AuthoritativeBlock
+        [string]$Template
     )
 
     $linkPath = [System.IO.Path]::GetFullPath($Link)
@@ -69,6 +43,19 @@ function Assert-InstalledFile {
     $item = Get-Item -LiteralPath $linkPath -Force -ErrorAction SilentlyContinue
     if ($null -eq $item -or $item.PSIsContainer) {
         throw "Expected an installed file or symbolic link: $linkPath"
+    }
+
+    if ($Kind -eq 'Instruction') {
+        if ($item.LinkType) {
+            throw "Expected an independent instruction file: $linkPath ($($item.LinkType))"
+        }
+        $content = [IO.File]::ReadAllText($linkPath)
+        $expected = Get-InstructionContent -Path $linkPath -Content $content -Template $Template
+        if (![string]::Equals($content, $expected)) {
+            throw "Outdated AgentMD instruction: $linkPath"
+        }
+        Write-Host "Valid independent instruction: $linkPath"
+        return
     }
 
     if ($item.LinkType -eq 'SymbolicLink') {
@@ -81,25 +68,12 @@ function Assert-InstalledFile {
     }
 
     $installedContent = [System.IO.File]::ReadAllText($linkPath)
-    if ($Kind -eq 'instruction') {
-        $installedBlock = Get-ManagedBlock -Content $installedContent -Source $linkPath
-        if ($installedBlock -ne $AuthoritativeBlock) {
-            throw "Outdated AgentMD managed block: $linkPath"
-        }
-        Write-Host "Valid managed instruction copy: $linkPath"
-        return
-    }
-
     $sourceContent = [System.IO.File]::ReadAllText($targetPath)
-    if ($installedContent -ne $sourceContent) {
+    if (![string]::Equals($installedContent, $sourceContent)) {
         throw "Outdated managed rule copy: $linkPath"
     }
     Write-Host "Valid managed rule copy: $linkPath"
 }
-
-$authoritativeFile = Join-Path $RepositoryRoot 'global\AGENTS.md'
-$authoritativeContent = [System.IO.File]::ReadAllText($authoritativeFile)
-$authoritativeBlock = Get-ManagedBlock -Content $authoritativeContent -Source $authoritativeFile
 
 Assert-RepositoryLink `
     -Link (Join-Path $RepositoryRoot 'CLAUDE.md') `
@@ -108,41 +82,12 @@ Assert-RepositoryLink `
     -Link (Join-Path $RepositoryRoot 'global\CLAUDE.md') `
     -Target $authoritativeFile
 
-$installedFiles = @(
-    [pscustomobject]@{
-        Kind = 'instruction'
-        Link = Join-Path $UserProfilePath '.codex\AGENTS.md'
-        Target = $authoritativeFile
-    },
-    [pscustomobject]@{
-        Kind = 'instruction'
-        Link = Join-Path $UserProfilePath '.workbuddy\rules\AGENTS.md'
-        Target = $authoritativeFile
-    },
-    [pscustomobject]@{
-        Kind = 'instruction'
-        Link = Join-Path $UserProfilePath '.claude\CLAUDE.md'
-        Target = Join-Path $RepositoryRoot 'global\CLAUDE.md'
-    }
-)
-
-$ruleFiles = Get-ChildItem -LiteralPath (Join-Path $RepositoryRoot 'global\rules') -Filter '*.md' -File
-foreach ($hostDirectory in @('.codex', '.claude')) {
-    foreach ($ruleFile in $ruleFiles) {
-        $installedFiles += [pscustomobject]@{
-            Kind = 'rule'
-            Link = Join-Path $UserProfilePath "$hostDirectory\rules\$($ruleFile.Name)"
-            Target = $ruleFile.FullName
-        }
-    }
-}
-
-foreach ($entry in $installedFiles) {
+foreach ($entry in $entries) {
     Assert-InstalledFile `
         -Kind $entry.Kind `
         -Link $entry.Link `
         -Target $entry.Target `
-        -AuthoritativeBlock $authoritativeBlock
+        -Template $template
 }
 
 $markdownFiles = Get-ChildItem -LiteralPath $RepositoryRoot -Filter '*.md' -File -Recurse
