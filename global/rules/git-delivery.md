@@ -12,7 +12,7 @@ After every code, test, asset, configuration, or code-adjacent documentation cha
 
 1. Inspect the final diff and working tree. Preserve unrelated user changes and keep generated or ignored artifacts out of Git.
 2. Run validation proportional to the change and any repository-required checks. A completed implementation with failing required checks is not ready to deliver.
-3. Before each task commit, run `git pull --no-rebase --ff`. Preserve uncommitted work and existing commits; report policies requiring rebase or squash instead of applying them. Resolve conflicts by inspecting both sides and preserving their intended behavior; ask when intent is ambiguous. Finish any merge, review the final diff, and rerun affected checks before committing.
+3. Before each task commit, run `git pull --no-rebase --ff` if the current branch tracks a branch on a configured remote. Otherwise, skip the pull. Preserve uncommitted work and existing commits; report policies requiring rebase or squash instead of applying them. Resolve conflicts by inspecting both sides and preserving their intended behavior; ask when intent is ambiguous. Finish any merge, review the final diff, and rerun affected checks before committing.
 4. Stage only files that belong to the current task, then create a local commit with a terse message that identifies the outcome or root cause. Do not leave completed work uncommitted.
 5. Confirm the local commit and working-tree state before reporting completion.
 
